@@ -24,7 +24,7 @@ services:
     restart: unless-stopped
     network_mode: host
     volumes:
-      - /opt/docker/wyoming-stt:/data
+      - ./data:/data
     command: ["--stt-library", "funasr", "--language", "zh"]
 ```
 
