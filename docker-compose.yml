@@ -1,0 +1,9 @@
+services:
+  wyoming-stt:
+    image: imno9999/wyoming-faster-whisper-funasr:latest
+    container_name: wyoming-stt
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - /opt/docker/wyoming-stt:/data
+    command: ["--stt-library", "funasr", "--language", "zh"]
