@@ -1,0 +1,48 @@
+name: sync-fork-release
+
+# 定时检测 fork 仓库（lxg20082008/wyoming-faster-whisper）的最新 release，
+# 若本仓库还没有同名 tag，就用 PAT 创建同名 tag，触发 build.yml 构建对应版本镜像。
+
+on:
+  schedule:
+    - cron: '23 * * * *'   # 每小时第 23 分
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检查 fork 仓库最新 release
+        id: check
+        run: |
+          FORK_TAG=$(curl -sS https://api.github.com/repos/lxg20082008/wyoming-faster-whisper/releases/latest | jq -r '.tag_name // empty')
+          echo "fork 最新 release: ${FORK_TAG:-无}"
+          LOCAL=$(curl -sS -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            "https://api.github.com/repos/lxg20082008/wyoming-faster-whisper-funasr/tags" | jq -r '.[].name')
+          if [ -n "$FORK_TAG" ] && ! echo "$LOCAL" | grep -qx "$FORK_TAG"; then
+            echo "发现新 release $FORK_TAG，将触发构建"
+            echo "NEED=1" >> "$GITHUB_OUTPUT"
+            echo "TAG=$FORK_TAG" >> "$GITHUB_OUTPUT"
+          else
+            echo "无新 release（或本仓库已有同名 tag）"
+            echo "NEED=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 创建同名 tag（PAT 触发 build.yml）
+        if: steps.check.outputs.NEED == '1'
+        env:
+          PAT: ${{ secrets.SYNC_PAT }}
+        run: |
+          TAG="${{ steps.check.outputs.TAG }}"
+          # 取本仓库 main HEAD 作为 tag 指向（build.yml 实际 checkout 的是 fork 的同名 tag，此 sha 仅作触发器）
+          MAIN_SHA=$(curl -sS -H "Authorization: token $PAT" \
+            "https://api.github.com/repos/lxg20082008/wyoming-faster-whisper-funasr/git/refs/heads/main" | jq -r '.object.sha')
+          echo "创建 tag $TAG -> $MAIN_SHA"
+          curl -sS -X POST \
+            -H "Authorization: token $PAT" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/lxg20082008/wyoming-faster-whisper-funasr/git/refs" \
+            -d "{\"ref\":\"refs/tags/${TAG}\",\"sha\":\"${MAIN_SHA}\"}"
