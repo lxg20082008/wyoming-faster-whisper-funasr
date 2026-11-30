@@ -22,12 +22,27 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      - name: Build and push
+      # push main（无 tag）→ 只发布 latest
+      - name: Build and push (branch → latest)
+        if: github.ref_type == 'branch'
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
           tags: |
             ${{ secrets.DOCKER_USERNAME }}/wyoming-faster-whisper-funasr:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # push tag（如 v3.9.1，与上游 OHF-Voice/wyoming-faster-whisper 的 release tag 一致）→ 发布对应版本号 + latest
+      - name: Build and push (tag → 版本号，与上游 release 一致)
+        if: github.ref_type == 'tag'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ secrets.DOCKER_USERNAME }}/wyoming-faster-whisper-funasr:latest
+            ${{ secrets.DOCKER_USERNAME }}/wyoming-faster-whisper-funasr:${{ github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
