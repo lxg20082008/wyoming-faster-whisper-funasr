@@ -10,8 +10,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      # 代码源：fork 仓库（含 funasr 改动），不再 checkout 本仓库/上游
+      - name: Checkout fork 仓库代码
         uses: actions/checkout@v4
+        with:
+          repository: lxg20082008/wyoming-faster-whisper
+          ref: ${{ github.ref_name }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -22,7 +26,7 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      # push main（无 tag）→ 只发布 latest
+      # push main 或其它分支时，只打 latest
       - name: Build and push (branch → latest)
         if: github.ref_type == 'branch'
         uses: docker/build-push-action@v6
@@ -34,7 +38,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # push tag（如 v3.9.1，与上游 OHF-Voice/wyoming-faster-whisper 的 release tag 一致）→ 发布对应版本号 + latest
+      # push tag（如 v3.9.1，与 OHF-Voice 上游 release tag 一致）时，打对应版本号 + latest
       - name: Build and push (tag → 版本号，与上游 release 一致)
         if: github.ref_type == 'tag'
         uses: docker/build-push-action@v6
